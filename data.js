@@ -3,7 +3,7 @@
 // 用法：用这个文件覆盖 weekly-report/data.js，然后重新发布网站。
 // ============================================================
 window.SEED_DATA = {
-  "dataVersion": "pub-2026-12-07T02:39:52.709Z",
+  "dataVersion": "pub-2026-12-07T03:26:16.598Z",
   "settings": {
     "siteTitle": "课题组每周任务汇报",
     "weekOneStart": "2026-09-07"
@@ -97,7 +97,13 @@ window.SEED_DATA = {
         "mmxcmnud2qfp9": [
           {
             "id": "tmxcn6fmlq9qb",
-            "title": "优化流程图和论文",
+            "title": "找到合适论文投稿方向的期刊",
+            "note": "",
+            "progress": 0
+          },
+          {
+            "id": "tmxcpkm3ema8m",
+            "title": "找到之后修改排版内容",
             "note": "",
             "progress": 0
           }
