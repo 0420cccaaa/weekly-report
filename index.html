@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课题组每周任务汇报</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 顶部：标题 + 周切换 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="site-title">
+        <h1 id="siteTitle">课题组每周任务汇报</h1>
+        <p class="subtitle">每周任务与进度一览</p>
+      </div>
+      <nav class="week-nav">
+        <button id="btnPrevWeek" class="btn ghost" title="上一周">←</button>
+        <div class="week-label">
+          <span id="weekName">第 N 周</span>
+          <span id="weekRange" class="week-range"></span>
+          <span id="currentWeekBadge" class="badge hidden">本周</span>
+        </div>
+        <button id="btnNextWeek" class="btn ghost" title="下一周">→</button>
+        <button id="btnThisWeek" class="btn ghost hidden">回到本周</button>
+        <button id="btnNewWeek" class="btn primary">开启新一周</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 本地未发布修改提示 -->
+  <div id="dirtyTip" class="dirty-tip hidden">
+    ⚠ 本网页里有未发布的修改。组会前请点右上角「导出 data.js」，把下载的文件交给 weekly-report 文件夹覆盖同名文件，然后重新发布网站。
+    <button id="dirtyTipClose" class="tip-close" title="暂时隐藏">×</button>
+  </div>
+
+  <!-- 全组统计 -->
+  <section class="stats-bar" id="statsBar">
+    <div class="stat-card">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">本周任务</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num done" id="statDone">0</div>
+      <div class="stat-label">已完成</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num doing" id="statDoing">0</div>
+      <div class="stat-label">进行中</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num todo" id="statTodo">0</div>
+      <div class="stat-label">未开始</div>
+    </div>
+    <div class="stat-card wide">
+      <div class="stat-num" id="statPercent">0%</div>
+      <div class="stat-label">全组完成率</div>
+      <div class="mini-progress"><div id="statBar" class="mini-progress-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- 工具栏 -->
+  <section class="toolbar">
+    <span class="toolbar-hint">提示：点任务左侧的圆环可以设置完成度（0 – 100%），进度条自动汇总</span>
+    <div class="toolbar-actions">
+      <button id="btnMembers" class="btn ghost">管理成员</button>
+      <button id="btnExportJs" class="btn primary" title="生成用于发布的 data.js 文件">导出 data.js</button>
+      <button id="btnBackup" class="btn ghost">备份 JSON</button>
+      <button id="btnImport" class="btn ghost">导入 JSON</button>
+      <button id="btnReset" class="btn danger ghost">恢复发布版</button>
+      <input type="file" id="fileImport" accept=".json" class="hidden-file">
+    </div>
+  </section>
+
+  <!-- 成员卡片 -->
+  <main class="board" id="board"></main>
+
+  <footer class="footer">数据保存在当前浏览器中 · 发布后以网站上的最新版本为准</footer>
+
+  <!-- ======== 弹窗：添加 / 编辑任务 ======== -->
+  <div class="modal-mask hidden" id="taskModal">
+    <div class="modal">
+      <h2 id="taskModalTitle">添加任务</h2>
+      <label class="field">
+        <span>任务名称 <em>*</em></span>
+        <input type="text" id="taskTitle" maxlength="60" placeholder="例如：复现实验第一组配对种子">
+      </label>
+      <label class="field">
+        <span>备注（可以不填）</span>
+        <input type="text" id="taskNote" maxlength="80" placeholder="例如：周四之前给老师看结果">
+      </label>
+      <div class="field">
+        <span>完成度（0 – 100%，随便拖）</span>
+        <div class="pct-editor">
+          <input type="range" id="progressRange" min="0" max="100" step="1" value="0">
+          <input type="number" id="progressNum" min="0" max="100" step="1" value="0">
+        </div>
+        <div class="quick-pct" id="quickPct">
+          <button data-p="0">0%</button>
+          <button data-p="25">25%</button>
+          <button data-p="50">50%</button>
+          <button data-p="75">75%</button>
+          <button data-p="100">100%</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn primary" id="taskSaveBtn">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== 弹窗：管理成员 ======== -->
+  <div class="modal-mask hidden" id="memberModal">
+    <div class="modal">
+      <h2>管理成员</h2>
+      <div id="memberList" class="member-list"></div>
+      <div class="member-add">
+        <input type="text" id="newMemberName" maxlength="20" placeholder="输入新成员姓名">
+        <button class="btn primary" id="btnAddMember">添加</button>
+      </div>
+      <p class="modal-note">删除成员会同时删掉 TA 在所有周里的任务，请谨慎操作。</p>
+      <div class="modal-actions">
+        <button class="btn primary" data-close>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== 弹窗：开启新一周 ======== -->
+  <div class="modal-mask hidden" id="newWeekModal">
+    <div class="modal">
+      <h2 id="newWeekTitle">开启新一周</h2>
+      <p class="modal-note" id="newWeekDesc"></p>
+      <label class="check-line">
+        <input type="checkbox" id="carryTasks" checked>
+        把本周「未开始 / 进行中」的任务带到新的一周
+      </label>
+      <div class="modal-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn primary" id="btnConfirmNewWeek">开启</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== 弹窗：通用确认 ======== -->
+  <div class="modal-mask hidden" id="confirmModal">
+    <div class="modal small">
+      <h2 id="confirmTitle">确认</h2>
+      <p class="modal-note" id="confirmText"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn danger" id="confirmOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
