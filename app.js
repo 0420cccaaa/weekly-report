@@ -121,6 +121,14 @@
   }
 
   /* ---------------- 数据加载 / 保存 ---------------- */
+  // 版本号 → 时间戳（形如 "pub-2026-12-07T03:26:16.598Z"，前缀后面的部分是 ISO 时间）
+  function versionTime(v) {
+    if (typeof v !== 'string') return 0;
+    var i = v.indexOf('-');
+    var t = Date.parse(i >= 0 ? v.slice(i + 1) : v);
+    return isNaN(t) ? 0 : t;
+  }
+
   function loadInitial() {
     var seed = window.SEED_DATA;
     if (!seed || !seed.members || !seed.weeks) {
@@ -133,6 +141,11 @@
     if (saved && saved.data && saved.seedVersion === seed.dataVersion) {
       var m1 = normalizeData(saved.data);
       return { data: saved.data, baseVersion: seed.dataVersion, dirty: !!saved.dirty, migrated: m1 };
+    }
+    // 本地比线上还新（刚导出上传、Pages 还没构建完）→ 继续用本地，避免闪回旧数据
+    if (saved && saved.data && versionTime(saved.seedVersion) > versionTime(seed.dataVersion)) {
+      var m15 = normalizeData(saved.data);
+      return { data: saved.data, baseVersion: saved.seedVersion, dirty: !!saved.dirty, migrated: m15 };
     }
     // 否则（第一次打开 / 网站被重新发布 / 本地损坏）→ 用发布版
     var clone = deepClone(seed);
@@ -746,7 +759,7 @@
   }
 
   /* ---------------- 启动 ---------------- */
-  function init() {
+  function applyData() {
     var loaded = loadInitial();
     state.data = loaded.data;
     state.baseVersion = loaded.baseVersion;
@@ -764,9 +777,39 @@
     } else {
       state.viewWeek = null;
     }
-
-    bindEvents();
     renderAll();
+  }
+
+  // 从 data.js 文本里提取 JSON（文件形如 window.SEED_DATA = {...};）
+  function extractSeedJson(text) {
+    var m = /window\.SEED_DATA\s*=\s*/.exec(text);
+    if (!m) return null;
+    var start = text.indexOf('{', m.index);
+    var end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    try { return JSON.parse(text.slice(start, end + 1)); } catch (e) { return null; }
+  }
+
+  function init() {
+    bindEvents();
+    applyData();
+
+    // 浏览器会把 data.js 缓存最长 10 分钟，导致刚上传时“看不到更新”。
+    // 这里用带时间戳的请求绕过缓存拿最新发布版，发现新版本就立即切换。
+    fetch('data.js?v=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (text) {
+        if (!text) return;
+        // 用户正开着弹窗时不打扰，下次刷新再说
+        if (document.querySelector('.modal-mask:not(.hidden)')) return;
+        var fresh = extractSeedJson(text);
+        if (!fresh || !fresh.members || !fresh.weeks) return;
+        var page = window.SEED_DATA;
+        if (page && page.dataVersion === fresh.dataVersion) return;
+        window.SEED_DATA = fresh;
+        applyData();
+      })
+      .catch(function () { /* 拿不到就保持现状（例如直接双击打开网页时） */ });
   }
 
   if (document.readyState === 'loading') {
